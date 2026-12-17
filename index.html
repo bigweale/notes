@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #fbfaf8; --panel: #f2f0ec; --text: #24221f; --muted: #7a756d; --line: #e2ded7;
+    --accent: #3d6fd9; --hover: #e8e5df; --sel: #dde6fb; --warn: #fff3cd; --code: #efece6;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 15px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1c1d20; --panel: #242529; --text: #e6e4df; --muted: #9a958c; --line: #34353a;
+      --accent: #7aa2f7; --hover: #2e3035; --sel: #2c3a5c; --warn: #4a3f1c; --code: #2a2b30; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+  body { display: flex; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 10px; cursor: pointer; }
+  button:hover { background: var(--hover); }
+  button.on { background: var(--sel); border-color: var(--accent); }
+  input { font: inherit; color: inherit; }
+
+  #side { width: 280px; min-width: 200px; background: var(--panel); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; }
+  #side header { padding: 12px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); }
+  #q { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .row { display: flex; gap: 6px; }
+  .row button { flex: 1; }
+  #nav { flex: 1; overflow: auto; padding: 6px 0 20px; }
+  .sec { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 12px 14px 4px; }
+  .item { display: flex; align-items: center; gap: 4px; padding: 3px 8px; cursor: pointer; white-space: nowrap;
+    user-select: none; border-radius: 4px; margin: 0 6px; }
+  .item:hover { background: var(--hover); }
+  .item.sel { background: var(--sel); }
+  .item.drop { outline: 2px dashed var(--accent); }
+  .item .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .item .tw { width: 14px; color: var(--muted); font-size: 10px; text-align: center; }
+  .item .acts { display: none; gap: 2px; }
+  .item:hover .acts { display: flex; }
+  .acts span { padding: 0 4px; color: var(--muted); border-radius: 3px; }
+  .acts span:hover { background: var(--line); color: var(--text); }
+  .snip { font-size: 12px; color: var(--muted); padding: 0 14px 6px 28px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; }
+  #root { font-size: 11px; color: var(--muted); padding: 8px 12px; border-top: 1px solid var(--line);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #bar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+  #title { flex: 1; font-size: 16px; font-weight: 600; border: 1px solid transparent; background: none;
+    padding: 4px 6px; border-radius: 6px; min-width: 0; }
+  #title:hover, #title:focus { border-color: var(--line); outline: none; }
+  #status { font-size: 12px; color: var(--muted); min-width: 60px; text-align: right; }
+  #banner { display: none; background: var(--warn); padding: 8px 14px; gap: 8px; align-items: center; }
+  #banner.show { display: flex; }
+  #banner span { flex: 1; }
+  #panes { flex: 1; display: flex; min-height: 0; }
+  #ed { flex: 1; border: none; resize: none; padding: 24px 32px; background: var(--bg); color: var(--text);
+    font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; outline: none; tab-size: 2; }
+  #pv { flex: 1; overflow: auto; padding: 24px 40px 60px; border-left: 1px solid var(--line); line-height: 1.65; }
+  #panes.edit #pv, #panes.view #ed { display: none; }
+  #panes.view #pv { border-left: none; max-width: 820px; margin: 0 auto; width: 100%; }
+  #pv h1, #pv h2, #pv h3 { line-height: 1.25; margin: 1.2em 0 .5em; }
+  #pv h1:first-child { margin-top: 0; }
+  #pv a { color: var(--accent); }
+  #pv a.wiki.missing { color: var(--muted); text-decoration: dashed underline; }
+  #pv code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+  #pv pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow: auto; }
+  #pv pre code { background: none; padding: 0; }
+  #pv blockquote { border-left: 3px solid var(--line); margin: 0; padding: 0 14px; color: var(--muted); }
+  #pv table { border-collapse: collapse; } #pv td, #pv th { border: 1px solid var(--line); padding: 4px 10px; }
+  #pv li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.3em; }
+  #pv input[type=checkbox] { cursor: pointer; }
+  #pv img { max-width: 100%; }
+  #back { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 10px; font-size: 13px; color: var(--muted); }
+  #empty { margin: auto; color: var(--muted); text-align: center; }
+  #toggle { display: none; }
+  @media (max-width: 760px) {
+    #side { position: fixed; z-index: 5; height: 100%; transform: translateX(-100%); transition: transform .15s; }
+    body.nav #side { transform: none; box-shadow: 0 0 30px #0004; }
+    #toggle { display: inline-block; }
+    #panes.split #pv { display: none; }
+    #ed, #pv { padding: 16px; }
+  }
+  #setup { position: fixed; inset: 0; background: var(--bg); z-index: 10; display: none; overflow: auto; }
+  #setup.show { display: block; }
+  #setup .box { max-width: 560px; margin: 10vh auto; padding: 0 20px; line-height: 1.6; }
+  #setup input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin: 6px 0 12px; }
+  #setup .primary, .primary { background: var(--accent); color: #fff; border-color: var(--accent); padding: 8px 16px; }
+  #setup .err { color: #c0392b; }
+  #setup code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  #rootRow { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
+  #rootRow #root { flex: 1; border: none; padding: 0; }
+  #rootRow button { font-size: 11px; padding: 2px 6px; }
+</style>
+<body>
+<div id="setup">
+  <div class="box">
+    <h1>Notes</h1>
+    <p>A Markdown notebook that keeps every note as a <code>.md</code> file in a folder in your Google Drive.</p>
+    <div id="cidStep">
+      <p><b>One-time setup.</b> Paste the Google OAuth Client ID you made for this site
+        (see the <a href="https://github.com/" id="readmeLink" target="_blank" rel="noopener">README</a> for the 5 minute steps).
+        It's stored only in this browser.</p>
+      <input id="cid" placeholder="1234567890-abc123.apps.googleusercontent.com" spellcheck="false">
+    </div>
+    <p>Drive folder for your notes (at the top of My Drive, created if missing):</p>
+    <input id="folderName" value="Notes" spellcheck="false">
+    <button class="primary" id="bSignin">Sign in with Google</button>
+    <p class="err" id="setupErr"></p>
+  </div>
+</div>
+<aside id="side">
+  <header>
+    <input id="q" type="search" placeholder="Search notes  (Ctrl/Cmd+K)">
+    <div class="row">
+      <button id="bNote" title="New note in the selected folder">+ Note</button>
+      <button id="bDir" title="New folder in the selected folder">+ Folder</button>
+      <button id="bToday" title="Open today's journal note">Today</button>
+    </div>
+  </header>
+  <nav id="nav"></nav>
+  <div id="rootRow"><div id="root"></div>
+    <button id="bRefresh" title="Reload the folder from Drive">↻</button>
+    <button id="bSettings" title="Change folder or sign out">⚙</button></div>
+</aside>
+<main id="main">
+  <div id="bar">
+    <button id="toggle">☰</button>
+    <input id="title" spellcheck="false" placeholder="No note open" disabled>
+    <span id="status"></span>
+    <button data-mode="edit">Edit</button><button data-mode="split">Split</button><button data-mode="view">Read</button>
+  </div>
+  <div id="banner"><span id="bannerMsg"></span>
+    <button id="bReload">Load Drive version</button><button id="bForce">Keep mine</button></div>
+  <div id="panes" class="split">
+    <textarea id="ed" spellcheck="true" disabled placeholder="Pick or create a note"></textarea>
+    <article id="pv"><div id="empty">Loading your notes…</div></article>
+  </div>
+</main>
+<script src="marked.umd.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+const $ = s => document.querySelector(s);
+const ed = $('#ed'), pv = $('#pv'), nav = $('#nav'), titleEl = $('#title'), statusEl = $('#status');
+let cur = null;          // {path, mtime, content(saved)}
+let selDir = '';         // folder new notes go into
+let open = new Set(JSON.parse(localStorage.openDirs || '[]'));
+let treeData = null, recentData = [], searchResults = null;
+let saveTimer = null, saving = false, knownNames = new Set();
+
+const enc = encodeURIComponent;
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const base = p => p.split('/').pop().replace(/\.(md|markdown|txt)$/i, '');
+const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+
+/* ---------- markdown ---------- */
+marked.use({
+  gfm: true, breaks: false,
+  renderer: { html(t) { return esc(t.text || t.raw || ''); } },   // show raw HTML as text (safety)
+  extensions: [{
+    name: 'wiki', level: 'inline',
+    start(src) { return src.indexOf('[['); },
+    tokenizer(src) {
+      const m = /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/.exec(src);
+      if (m) return { type: 'wiki', raw: m[0], target: m[1].trim(), label: (m[2] || m[1]).trim() };
+    },
+    renderer(t) {
+      const miss = knownNames.has(t.target.toLowerCase()) ? '' : ' missing';
+      return `<a href="#" class="wiki${miss}" data-wiki="${esc(t.target)}">${esc(t.label)}</a>`;
+    }
+  }]
+});
+function render() {
+  if (!cur) return;
+  pv.innerHTML = marked.parse(ed.value) + backHtml;
+  pv.querySelectorAll('input[type=checkbox]').forEach((cb, i) => { cb.disabled = false; cb.dataset.i = i; });
+}
+let backHtml = '';
+
+/* ---------- tree ---------- */
+function collectNames(items) {
+  for (const it of items) {
+    if (it.type === 'dir') collectNames(it.children);
+    else { knownNames.add(base(it.path).toLowerCase()); knownNames.add(it.path.replace(/\.[^.]+$/, '').toLowerCase()); }
+  }
+}
+async function loadTree() {
+  const j = await api('/api/tree');
+  treeData = j.tree; recentData = j.recent;
+  knownNames = new Set(); collectNames(treeData);
+  $('#root').textContent = j.root; $('#root').title = j.root;
+  drawNav();
+}
+function itemEl(it, depth) {
+  const d = document.createElement('div');
+  d.className = 'item'; d.style.paddingLeft = (8 + depth * 14) + 'px';
+  d.dataset.path = it.path; d.dataset.type = it.type;
+  const isDir = it.type === 'dir';
+  if (isDir ? selDir === it.path && !cur : cur && cur.path === it.path) d.classList.add('sel');
+  d.innerHTML = `<span class="tw">${isDir ? (open.has(it.path) ? '▾' : '▸') : ''}</span>` +
+    `<span class="nm">${isDir ? '📁 ' : ''}${esc(isDir ? it.name : base(it.name))}</span>` +
+    `<span class="acts"><span data-a="rename" title="Rename / move">✎</span><span data-a="delete" title="Move to trash">🗑</span></span>`;
+  d.draggable = true;
+  return d;
+}
+function drawTree(items, depth, into) {
+  for (const it of items) {
+    into.appendChild(itemEl(it, depth));
+    if (it.type === 'dir' && open.has(it.path)) drawTree(it.children, depth + 1, into);
+  }
+}
+function sec(t) { const s = document.createElement('div'); s.className = 'sec'; s.textContent = t; nav.appendChild(s); }
+function drawNav() {
+  nav.innerHTML = '';
+  if (searchResults) {
+    sec(`${searchResults.length} result${searchResults.length === 1 ? '' : 's'}`);
+    for (const r of searchResults) {
+      const d = itemEl({ type: 'file', name: r.path, path: r.path }, 0);
+      d.querySelector('.nm').textContent = r.path.replace(/\.(md|markdown|txt)$/i, '');
+      nav.appendChild(d);
+      const s = document.createElement('div'); s.className = 'snip'; s.textContent = r.snippet; nav.appendChild(s);
+    }
+    return;
+  }
+  if (recentData.length) {
+    sec('Recent');
+    for (const r of recentData.slice(0, 5)) nav.appendChild(itemEl({ type: 'file', name: r.path, path: r.path }, 0));
+  }
+  sec('Notes');
+  const rootItem = itemEl({ type: 'dir', name: '(top level)', path: '' }, 0);
+  rootItem.querySelector('.tw').textContent = ''; rootItem.querySelector('.acts').remove();
+  rootItem.querySelector('.nm').textContent = '🏠 All notes';
+  nav.appendChild(rootItem);
+  drawTree(treeData, 1, nav);
+}
+
+nav.addEventListener('click', async e => {
+  const d = e.target.closest('.item'); if (!d) return;
+  const { path, type } = d.dataset, a = e.target.dataset.a;
+  if (a === 'rename') return renameItem(path, type);
+  if (a === 'delete') return deleteItem(path, type);
+  if (type === 'dir') {
+    selDir = path;
+    if (path) { open.has(path) ? open.delete(path) : open.add(path); localStorage.openDirs = JSON.stringify([...open]); }
+    drawNav();
+  } else { await openNote(path); document.body.classList.remove('nav'); }
+});
+
+/* drag & drop to move into folders */
+let dragPath = null;
+nav.addEventListener('dragstart', e => { const d = e.target.closest('.item'); dragPath = d && d.dataset.path; });
+nav.addEventListener('dragover', e => {
+  const d = e.target.closest('.item[data-type=dir]');
+  nav.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+  if (d && dragPath != null) { e.preventDefault(); d.classList.add('drop'); }
+});
+nav.addEventListener('drop', async e => {
+  e.preventDefault();
+  const d = e.target.closest('.item[data-type=dir]'); nav.querySelectorAll('.drop').forEach(x => x.classList.remove('drop'));
+  if (!d || dragPath == null) return;
+  const name = dragPath.split('/').pop(), to = (d.dataset.path ? d.dataset.path + '/' : '') + name;
+  if (to === dragPath) return;
+  await moveItem(dragPath, to); dragPath = null;
+});
+
+/* ---------- note ops ---------- */
+async function openNote(path) {
+  if (cur && dirty()) await save();
+  try {
+    const j = await api('/api/note?path=' + enc(path));
+    cur = { path: j.path, mtime: j.mtime, content: j.content };
+    selDir = dirOf(j.path);
+    ed.value = j.content; ed.disabled = false; titleEl.disabled = false;
+    titleEl.value = j.path.replace(/\.(md|markdown|txt)$/i, '');
+    backHtml = j.backlinks.length ? '<div id="back">Linked from: ' +
+      j.backlinks.map(b => `<a href="#" data-open="${esc(b)}">${esc(base(b))}</a>`).join(', ') + '</div>' : '';
+    hideBanner(); setStatus(''); render();
+    const draft = localStorage['mdn_draft:' + j.path];
+    if (draft != null && draft !== j.content) {
+      if (confirm('This note has unsaved text from earlier in this browser. Restore it?')) { ed.value = draft; schedule(); render(); }
+      else localStorage.removeItem('mdn_draft:' + j.path);
+    }
+    history.replaceState(null, '', '#' + enc(j.path));
+    let p = dirOf(j.path), changed = false;
+    while (p) { if (!open.has(p)) { open.add(p); changed = true; } p = dirOf(p); }
+    if (changed) localStorage.openDirs = JSON.stringify([...open]);
+    if (treeData) drawNav();
+    document.title = base(j.path) + ' · Notes';
+  } catch (err) { setStatus(err.message); }
+}
+const dirty = () => cur && ed.value !== cur.content;
+function setStatus(t) { statusEl.textContent = t; }
+
+async function save(force) {
+  if (!cur || saving) return;
+  if (!dirty() && !force) return;
+  saving = true; clearTimeout(saveTimer);
+  const content = ed.value;
+  try {
+    const j = await api('/api/save', { path: cur.path, content, baseMtime: cur.mtime, force: !!force });
+    cur.mtime = j.mtime; cur.content = content; if (ed.value === content) localStorage.removeItem('mdn_draft:' + cur.path);
+    setStatus('Saved'); hideBanner();
+    recentData = [{ path: cur.path, mtime: new Date().toISOString() }, ...recentData.filter(r => r.path !== cur.path)]; if (!searchResults) drawNav();
+  } catch (err) {
+    if (err.status === 409) showBanner(err.message); else setStatus('Save failed: ' + err.message);
+  } finally { saving = false; if (dirty() && !$('#banner').classList.contains('show')) schedule(); }
+}
+function schedule() { clearTimeout(saveTimer); setStatus('Editing…'); saveTimer = setTimeout(save, 800); }
+function showBanner(m) { $('#bannerMsg').textContent = m; $('#banner').classList.add('show'); setStatus('Not saved'); }
+function hideBanner() { $('#banner').classList.remove('show'); }
+$('#bReload').onclick = () => { cur.content = ed.value = ''; const p = cur.path; cur = null; openNote(p); };
+$('#bForce').onclick = () => save(true);
+
+let renderTimer;
+ed.addEventListener('input', () => { if (cur) localStorage['mdn_draft:' + cur.path] = ed.value; schedule(); clearTimeout(renderTimer); renderTimer = setTimeout(render, 120); });
+ed.addEventListener('keydown', e => {
+  if (e.key === 'Tab') {   // indent / outdent lists
+    e.preventDefault();
+    const s = ed.selectionStart, ls = ed.value.lastIndexOf('\n', s - 1) + 1;
+    if (e.shiftKey) { if (ed.value.slice(ls, ls + 2) === '  ') { ed.setRangeText('', ls, ls + 2, 'preserve'); ed.selectionStart = ed.selectionEnd = Math.max(ls, s - 2); } }
+    else { ed.setRangeText('  ', ls, ls, 'preserve'); ed.selectionStart = ed.selectionEnd = s + 2; }
+    ed.dispatchEvent(new Event('input'));
+  } else if (e.key === 'Enter' && !e.shiftKey) {   // continue lists
+    const s = ed.selectionStart, ls = ed.value.lastIndexOf('\n', s - 1) + 1, line = ed.value.slice(ls, s);
+    const m = /^(\s*)([-*+]|\d+\.)( \[[ xX]\])? /.exec(line);
+    if (!m) return;
+    e.preventDefault();
+    if (line.trim() === m[0].trim()) { ed.setRangeText('', ls, s, 'end'); }
+    else {
+      let bullet = m[2]; if (/\d+\./.test(bullet)) bullet = (parseInt(bullet) + 1) + '.';
+      ed.setRangeText('\n' + m[1] + bullet + (m[3] ? ' [ ]' : '') + ' ', s, ed.selectionEnd, 'end');
+    }
+    ed.dispatchEvent(new Event('input'));
+  }
+});
+
+titleEl.addEventListener('keydown', e => { if (e.key === 'Enter') titleEl.blur(); if (e.key === 'Escape') { titleEl.value = cur.path.replace(/\.[^.]+$/, ''); titleEl.blur(); } });
+titleEl.addEventListener('change', async () => {
+  if (!cur) return;
+  const ext = cur.path.match(/\.[^.]+$/)[0], to = titleEl.value.trim().replace(/^\/+/, '') + ext;
+  if (!titleEl.value.trim() || to === cur.path) { titleEl.value = cur.path.replace(/\.[^.]+$/, ''); return; }
+  await save(); await moveItem(cur.path, to);
+});
+
+async function moveItem(from, to) {
+  try {
+    const j = await api('/api/move', { from, to });
+    if (cur && (cur.path === from || cur.path.startsWith(from + '/'))) cur.path = j.path + cur.path.slice(from.length);
+    await loadTree();
+    if (cur) await openNote(cur.path);
+  } catch (err) { alert(err.message); if (cur) titleEl.value = cur.path.replace(/\.[^.]+$/, ''); }
+}
+async function renameItem(path, type) {
+  const shown = type === 'dir' ? path : path.replace(/\.[^.]+$/, '');
+  const to = prompt('New name or path (use / to move into a folder):', shown);
+  if (!to || to.trim() === shown) return;
+  await moveItem(path, to.trim().replace(/^\/+/, '') + (type === 'dir' ? '' : path.match(/\.[^.]+$/)[0]));
+}
+async function deleteItem(path, type) {
+  if (!confirm(`Move "${path}" to your Google Drive trash?`)) return;
+  try {
+    await api('/api/delete', { path });
+    if (cur && (cur.path === path || cur.path.startsWith(path + '/'))) {
+      cur = null; ed.value = ''; ed.disabled = titleEl.disabled = true; titleEl.value = '';
+      pv.innerHTML = '<div id="empty">Moved to trash.</div>'; history.replaceState(null, '', '#');
+    }
+    loadTree();
+  } catch (err) { alert(err.message); }
+}
+async function newItem(kind) {
+  const where = selDir ? ` in "${selDir}"` : '';
+  const name = prompt(kind === 'dir' ? `Folder name${where}:` : `Note name${where}:`);
+  if (!name) return;
+  try {
+    const j = await api('/api/new', { folder: selDir, name: name.trim(), kind });
+    if (kind === 'dir') { open.add(j.path); selDir = j.path; localStorage.openDirs = JSON.stringify([...open]); await loadTree(); }
+    else { await loadTree(); await openNote(j.path); ed.focus(); ed.selectionStart = ed.selectionEnd = ed.value.length; }
+  } catch (err) { alert(err.message); }
+}
+$('#bNote').onclick = () => newItem('file');
+$('#bDir').onclick = () => newItem('dir');
+$('#bToday').onclick = async () => {
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const nice = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const j = await api('/api/new', { folder: 'Journal', name: day, openIfExists: true, content: `# ${nice}\n\n` });
+  await loadTree(); await openNote(j.path); ed.focus(); ed.selectionStart = ed.selectionEnd = ed.value.length;
+};
+
+/* ---------- preview clicks ---------- */
+pv.addEventListener('click', async e => {
+  const a = e.target.closest('a');
+  if (a && a.dataset.wiki) {
+    e.preventDefault();
+    const t = a.dataset.wiki, j = await api('/api/resolve?name=' + enc(t));
+    if (j.path) return openNote(j.path);
+    if (confirm(`"${t}" doesn't exist yet. Create it?`)) {
+      const n = await api('/api/new', { folder: t.includes('/') ? '' : selDir, name: t });
+      await loadTree(); openNote(n.path);
+    }
+  } else if (a && a.dataset.open) { e.preventDefault(); openNote(a.dataset.open); }
+  else if (a && a.href && !a.href.startsWith(location.origin)) { a.target = '_blank'; a.rel = 'noopener'; }
+});
+pv.addEventListener('change', e => {   // tick a task box -> edit the source
+  const cb = e.target; if (cb.type !== 'checkbox') return;
+  let n = -1, idx = +cb.dataset.i;
+  ed.value = ed.value.replace(/^(\s*(?:[-*+]|\d+\.) )\[( |x|X)\]/gm, (m, pre, x) => (++n === idx ? pre + (cb.checked ? '[x]' : '[ ]') : m));
+  schedule(); render();
+});
+
+/* ---------- search ---------- */
+let qTimer;
+$('#q').addEventListener('input', () => {
+  clearTimeout(qTimer);
+  qTimer = setTimeout(async () => {
+    const q = $('#q').value.trim();
+    searchResults = q ? (await api('/api/search?q=' + enc(q))).results : null;
+    drawNav();
+  }, 200);
+});
+$('#q').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { $('#q').value = ''; searchResults = null; drawNav(); ed.focus(); }
+  if (e.key === 'Enter' && searchResults && searchResults[0]) openNote(searchResults[0].path);
+});
+
+/* ---------- modes, keys, startup ---------- */
+function setMode(m) {
+  $('#panes').className = m; localStorage.mode = m;
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  if (m !== 'edit') render();
+}
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('#toggle').onclick = () => document.body.classList.toggle('nav');
+document.addEventListener('keydown', e => {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key === 's') { e.preventDefault(); save(); }
+  if (mod && e.key === 'k') { e.preventDefault(); document.body.classList.add('nav'); $('#q').focus(); $('#q').select(); }
+  if (mod && e.key === 'e') { e.preventDefault(); setMode($('#panes').className === 'view' ? 'split' : 'view'); }
+});
+window.addEventListener('beforeunload', e => { if (dirty()) { save(); e.preventDefault(); } });
+window.addEventListener('focus', async () => {  // pick up changes made on other devices
+  if (!token || Date.now() - lastIndex < 30000 || saving) return;
+  await loadTree().catch(() => {});
+  if (cur && !dirty() && byPath.has(cur.path)) {
+    const j = await api('/api/note?nolinks=1&path=' + enc(cur.path)).catch(() => null);
+    if (j && j.mtime !== cur.mtime) openNote(cur.path);
+  }
+});
+
+
+
+/* =====================================================================
+   Google Drive storage layer. Exposes api(path, body) with the same
+   shape as the local server version, so the UI below doesn't care.
+   ===================================================================== */
+const SCOPE = 'https://www.googleapis.com/auth/drive';
+const DRIVE = 'https://www.googleapis.com/drive/v3', UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+const FOLDER = 'application/vnd.google-apps.folder';
+const NOTE_RE = /\.(md|markdown|txt)$/i;
+const FIELDS = 'id,name,mimeType,parents,modifiedTime,version';
+let token = null, tokenExp = 0, tokenClient = null, tokenWaiters = [];
+let rootId = null, rootName = '', byPath = new Map(), byId = new Map(), lastIndex = 0;
+const textCache = new Map();   // id -> {version, text}
+
+function cfg(k, v) { if (v === undefined) return localStorage['mdn_' + k]; if (v === null) delete localStorage['mdn_' + k]; else localStorage['mdn_' + k] = v; }
+
+function gisReady() {
+  return new Promise(res => { (function poll() { window.google && google.accounts && google.accounts.oauth2 ? res() : setTimeout(poll, 100); })(); });
+}
+async function initAuth() {
+  await gisReady();
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: cfg('clientId'), scope: SCOPE, prompt: '',
+    callback: r => {
+      if (r.error) return flushWaiters(new Error(r.error_description || r.error));
+      token = r.access_token; tokenExp = Date.now() + (r.expires_in - 120) * 1000;
+      sessionStorage.mdn_tok = JSON.stringify({ token, tokenExp });
+      flushWaiters(null);
+    },
+    error_callback: e => flushWaiters(new Error(e.message || e.type || 'Sign-in was cancelled')),
+  });
+}
+function flushWaiters(err) { const w = tokenWaiters; tokenWaiters = []; w.forEach(f => f(err)); }
+function requestToken() {   // must be called from a click the first time (popup)
+  return new Promise((res, rej) => { tokenWaiters.push(e => e ? rej(e) : res()); tokenClient.requestAccessToken({ prompt: '' }); });
+}
+function needSignin(msg) {
+  showSetup(msg || 'Your Google session expired. Sign in again to keep going (unsaved text is kept).');
+  const e = new Error('Signed out'); e.status = 401; throw e;
+}
+async function g(url, opt = {}, retry = true) {
+  if (!token || Date.now() > tokenExp) needSignin();
+  const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.headers || {}) } });
+  if (r.status === 401 && retry) { token = null; needSignin(); }
+  if (!r.ok) {
+    let m = r.statusText; try { const j = await r.json(); m = (j.error && j.error.message) || m; } catch {}
+    const e = new Error(m); e.status = r.status; throw e;
+  }
+  if (opt.text) return r.text();
+  return r.status === 204 ? null : r.json();
+}
+const q = s => "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+async function listAll(query, fields = FIELDS) {
+  let out = [], pageToken = '';
+  do {
+    const u = `${DRIVE}/files?pageSize=1000&q=${encodeURIComponent(query)}&fields=nextPageToken,files(${fields})` +
+      (pageToken ? '&pageToken=' + pageToken : '');
+    const j = await g(u); out = out.concat(j.files || []); pageToken = j.nextPageToken;
+  } while (pageToken);
+  return out;
+}
+async function findOrCreateRoot() {
+  const name = cfg('folder') || 'Notes';
+  let id = cfg('rootId');
+  if (id) {
+    try { const f = await g(`${DRIVE}/files/${id}?fields=id,name,trashed`); if (!f.trashed && f.name === name) { rootName = f.name; return id; } } catch (e) { if (e.status === 401) throw e; }
+  }
+  const found = await listAll(`name = ${q(name)} and mimeType = '${FOLDER}' and 'root' in parents and trashed = false`, 'id,name');
+  if (found.length) id = found[0].id;
+  else {
+    id = (await g(`${DRIVE}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, mimeType: FOLDER, parents: ['root'] }) })).id;
+    await createFile(id, 'Inbox.md', '# Inbox\n\nDump raw thoughts here, then move them into topic notes.\n\n' +
+      '- Link notes with [[Note name]]\n- Press **Ctrl/Cmd+K** to search\n- The **Today** button makes a dated journal note\n');
+  }
+  cfg('rootId', id); rootName = name; return id;
+}
+async function buildIndex() {
+  rootId = await findOrCreateRoot();
+  byPath = new Map(); byId = new Map();
+  byId.set(rootId, { id: rootId, path: '', type: 'dir' });
+  let level = [{ id: rootId, path: '' }];
+  while (level.length) {
+    const next = [];
+    for (let i = 0; i < level.length; i += 40) {
+      const chunk = level.slice(i, i + 40), pathOf = new Map(chunk.map(c => [c.id, c.path]));
+      const files = await listAll(`(${chunk.map(c => q(c.id) + ' in parents').join(' or ')}) and trashed = false`);
+      for (const f of files) {
+        const isDir = f.mimeType === FOLDER;
+        if (!isDir && !NOTE_RE.test(f.name)) continue;
+        if (f.name.startsWith('.')) continue;
+        const parent = (f.parents || []).find(p => pathOf.has(p));
+        let path = (pathOf.get(parent) ? pathOf.get(parent) + '/' : '') + f.name;
+        if (byPath.has(path)) continue;   // duplicate names in one folder: Drive allows it, we show the first
+        const node = { id: f.id, path, type: isDir ? 'dir' : 'file', mtime: f.modifiedTime, version: f.version, parent };
+        byPath.set(path, node); byId.set(f.id, node);
+        if (isDir) next.push({ id: f.id, path });
+      }
+    }
+    level = next;
+  }
+  lastIndex = Date.now();
+}
+function treeFrom(parentPath) {
+  const kids = [...byPath.values()].filter(n => dirOf(n.path) === parentPath);
+  kids.sort((a, b) => (a.type === 'dir' ? 0 : 1) - (b.type === 'dir' ? 0 : 1) || a.path.toLowerCase().localeCompare(b.path.toLowerCase()));
+  return kids.map(n => n.type === 'dir'
+    ? { type: 'dir', name: n.path.split('/').pop(), path: n.path, children: treeFrom(n.path) }
+    : { type: 'file', name: n.path.split('/').pop(), path: n.path });
+}
+function node(path, want) {
+  const n = path === '' ? byId.get(rootId) : byPath.get(path);
+  if (!n || (want && n.type !== want)) { const e = new Error('Not found: ' + path); e.status = 404; throw e; }
+  return n;
+}
+async function ensureFolder(path) {
+  if (!path) return rootId;
+  if (byPath.has(path)) return node(path, 'dir').id;
+  const parentId = await ensureFolder(dirOf(path));
+  const f = await g(`${DRIVE}/files?fields=${FIELDS}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: path.split('/').pop(), mimeType: FOLDER, parents: [parentId] }) });
+  const n = { id: f.id, path, type: 'dir', mtime: f.modifiedTime, parent: parentId };
+  byPath.set(path, n); byId.set(f.id, n); return f.id;
+}
+async function createFile(parentId, name, content) {
+  const b = 'mdn' + Math.random().toString(36).slice(2);
+  const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+    JSON.stringify({ name, parents: [parentId], mimeType: 'text/markdown' }) +
+    `\r\n--${b}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n${content}\r\n--${b}--`;
+  return g(`${UPLOAD}/files?uploadType=multipart&fields=${FIELDS}`, { method: 'POST',
+    headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body });
+}
+async function readText(n) {
+  const c = textCache.get(n.id);
+  if (c && c.version === n.version) return c.text;
+  const text = await g(`${DRIVE}/files/${n.id}?alt=media`, { text: true });
+  textCache.set(n.id, { version: n.version, text }); return text;
+}
+function uniqueName(dir, name) {
+  const p = n => (dir ? dir + '/' : '') + n;
+  if (!byPath.has(p(name))) return name;
+  const m = /^(.*?)(\.[^.]+)?$/.exec(name); let i = 2;
+  while (byPath.has(p(`${m[1]} ${i}${m[2] || ''}`))) i++;
+  return `${m[1]} ${i}${m[2] || ''}`;
+}
+async function backlinksFor(path) {
+  const stem = base(path);
+  const hits = await listAll(`fullText contains ${q('"' + stem + '"')} and trashed = false`, 'id').catch(() => []);
+  const out = [], re = new RegExp('\\[\\[\\s*(' + [stem, path.replace(NOTE_RE, '')].map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*(\\||#|\\]\\])', 'i');
+  for (const h of hits.slice(0, 30)) {
+    const n = byId.get(h.id);
+    if (!n || n.type !== 'file' || n.path === path) continue;
+    try { if (re.test(await readText(n))) out.push(n.path); } catch {}
+  }
+  return out.sort();
+}
+function err(status, m) { const e = new Error(m); e.status = status; throw e; }
+
+async function api(url, b) {
+  const u = new URL(url, location.href), p = u.searchParams;
+  switch (u.pathname.replace(/.*\/api\//, '')) {
+    case 'tree': {
+      await buildIndex();
+      const recent = [...byPath.values()].filter(n => n.type === 'file')
+        .sort((a, c) => c.mtime.localeCompare(a.mtime)).slice(0, 15).map(n => ({ path: n.path, mtime: n.mtime }));
+      return { root: 'My Drive / ' + rootName, tree: treeFrom(''), recent };
+    }
+    case 'note': {
+      let n = node(p.get('path'), 'file');
+      const meta = await g(`${DRIVE}/files/${n.id}?fields=${FIELDS}`);
+      Object.assign(n, { version: meta.version, mtime: meta.modifiedTime });
+      return { path: n.path, content: await readText(n), mtime: n.version, backlinks: p.get('nolinks') ? [] : await backlinksFor(n.path) };
+    }
+    case 'search': {
+      const terms = (p.get('q') || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (!terms.length) return { results: [] };
+      const hits = await listAll(terms.map(t => `fullText contains ${q(t)}`).join(' and ') + ' and trashed = false', 'id');
+      const ids = new Set(hits.map(h => h.id));
+      const files = [...byPath.values()].filter(n => n.type === 'file' &&
+        (ids.has(n.id) || terms.every(t => n.path.toLowerCase().includes(t))));
+      files.sort((a, c) => c.mtime.localeCompare(a.mtime));
+      const results = [];
+      for (const n of files.slice(0, 40)) {
+        let snippet = '';
+        try {
+          const t = await readText(n), i = t.toLowerCase().indexOf(terms[0]);
+          snippet = t.slice(Math.max(0, i - 60), Math.max(0, i - 60) + 180).replace(/\n/g, ' ');
+        } catch {}
+        results.push({ path: n.path, snippet });
+      }
+      return { results };
+    }
+    case 'resolve': {
+      const name = (p.get('name') || '').trim().toLowerCase();
+      for (const n of byPath.values())
+        if (n.type === 'file' && (base(n.path).toLowerCase() === name || n.path.replace(NOTE_RE, '').toLowerCase() === name)) return { path: n.path };
+      return { path: null };
+    }
+    case 'save': {
+      const n = node(b.path, 'file');
+      const meta = await g(`${DRIVE}/files/${n.id}?fields=version`);
+      if (!b.force && b.baseMtime != null && meta.version !== b.baseMtime)
+        err(409, 'This note was changed somewhere else (another device or tab) since you opened it.');
+      const f = await g(`${UPLOAD}/files/${n.id}?uploadType=media&fields=${FIELDS}`, { method: 'PATCH',
+        headers: { 'Content-Type': 'text/markdown; charset=UTF-8' }, body: b.content });
+      Object.assign(n, { version: f.version, mtime: f.modifiedTime });
+      textCache.set(n.id, { version: f.version, text: b.content });
+      return { path: n.path, mtime: f.version };
+    }
+    case 'new': {
+      const folder = b.folder || '';
+      const parentId = await ensureFolder(folder);
+      let name = (b.name || 'Untitled').trim().replace(/\//g, '-');
+      if (b.kind === 'dir') { const path = (folder ? folder + '/' : '') + uniqueName(folder, name); await ensureFolder(path); return { path }; }
+      if (!NOTE_RE.test(name)) name += '.md';
+      const want = (folder ? folder + '/' : '') + name;
+      if (b.openIfExists && byPath.has(want)) return { path: want };
+      name = uniqueName(folder, name);
+      const f = await createFile(parentId, name, b.content != null ? b.content : `# ${name.replace(NOTE_RE, '')}\n\n`);
+      const path = (folder ? folder + '/' : '') + name;
+      const n = { id: f.id, path, type: 'file', mtime: f.modifiedTime, version: f.version, parent: parentId };
+      byPath.set(path, n); byId.set(f.id, n);
+      return { path };
+    }
+    case 'move': {
+      const n = node(b.from);
+      let to = b.to.replace(/^\/+|\/+$/g, '');
+      if (n.type === 'file' && !/\.[^./]+$/.test(to)) to += n.path.match(/\.[^.]+$/)[0];
+      if (byPath.has(to)) err(409, 'Something with that name already exists');
+      if (n.type === 'dir' && (to + '/').startsWith(n.path + '/')) err(400, "Can't move a folder into itself");
+      const newParent = await ensureFolder(dirOf(to));
+      let url = `${DRIVE}/files/${n.id}?fields=id`;
+      if (newParent !== n.parent) url += `&addParents=${newParent}&removeParents=${n.parent}`;
+      await g(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: to.split('/').pop() }) });
+      return { path: to };
+    }
+    case 'delete': {
+      const n = node(b.path);
+      if (n.id === rootId) err(400, 'Nothing to delete');
+      await g(`${DRIVE}/files/${n.id}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
+      return { trashed: true };
+    }
+  }
+  err(404, 'Unknown call');
+}
+
+/* ---------- setup / sign-in screen ---------- */
+function showSetup(msg) {
+  $('#setup').classList.add('show');
+  $('#cidStep').style.display = cfg('clientId') ? 'none' : '';
+  $('#folderName').value = cfg('folder') || 'Notes';
+  $('#setupErr').textContent = msg || '';
+}
+$('#bSignin').onclick = async () => {
+  const cid = cfg('clientId') || $('#cid').value.trim();
+  if (!/\.apps\.googleusercontent\.com$/.test(cid)) { $('#setupErr').textContent = 'That doesn\'t look like a Client ID (it ends in .apps.googleusercontent.com).'; return; }
+  const folder = $('#folderName').value.trim().replace(/\//g, '-') || 'Notes';
+  if (folder !== (cfg('folder') || 'Notes')) cfg('rootId', null);
+  cfg('folder', folder);
+  if (!cfg('clientId') || !tokenClient) { cfg('clientId', cid); await initAuth(); }
+  try {
+    await requestToken();
+    $('#setup').classList.remove('show');
+    await start();
+  } catch (e) {
+    $('#setupErr').textContent = 'Sign-in failed: ' + e.message +
+      (/origin|redirect|invalid_client|idpiframe/i.test(e.message) ? ' (check the Client ID and that this site\'s address is an authorized JavaScript origin)' : '');
+  }
+};
+$('#bSettings').onclick = () => {
+  const choice = prompt('Type a different Drive folder name to switch folders, or type "signout" to sign out and forget this browser\'s setup.', cfg('folder') || 'Notes');
+  if (!choice) return;
+  if (choice.trim().toLowerCase() === 'signout') {
+    if (token && window.google) google.accounts.oauth2.revoke(token, () => {});
+    ['clientId', 'rootId', 'folder'].forEach(k => cfg(k, null)); sessionStorage.removeItem('mdn_tok'); location.reload(); return;
+  }
+  cfg('folder', choice.trim().replace(/\//g, '-')); cfg('rootId', null); cur = null; location.hash = ''; start();
+};
+$('#bRefresh').onclick = () => loadTree();
+
+async function start() {
+  try { setStatus('Loading…'); await loadTree(); setStatus(''); }
+  catch (e) { if (e.status !== 401) { setStatus(''); pv.innerHTML = ''; const d = document.createElement('div'); d.id = 'empty'; d.textContent = 'Could not load your notes: ' + e.message; pv.appendChild(d); } return; }
+  if (cur) { if (dirty()) save(); return; }
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h && byPath.has(h)) openNote(h);
+  else if (recentData[0]) openNote(recentData[0].path);
+  else pv.innerHTML = '<div id="empty">No notes yet. Press <b>+ Note</b>.</div>';
+}
+setMode(localStorage.mode || 'split');
+(() => {
+  const s = JSON.parse(sessionStorage.mdn_tok || 'null');
+  if (cfg('clientId')) initAuth();
+  if (s && Date.now() < s.tokenExp && cfg('clientId')) { token = s.token; tokenExp = s.tokenExp; start(); }
+  else showSetup();
+})();
+</script>
+</body>
+</html>
