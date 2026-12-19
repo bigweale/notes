@@ -11,15 +11,36 @@ Live site: https://bigweale.github.io/notes/
 
 ## Features
 
+- **Live-preview writing:** one pane where Markdown renders as you type (headings, bold,
+  lists, checkboxes, links, quotes, code). The raw syntax shows only on the line you're editing.
+  **Read** switches to a clean read-only view.
+- **Quick switcher (Ctrl/Cmd+K):** fuzzy-jump to any note by name, or type a new name and
+  press Shift+Enter (or pick "Create") to make it. Type `Folder/Name` to create it in a folder.
 - Folder tree, drag notes into folders, rename or move with ✎ (type `Folder/Name`)
-- Edit, Split and Read views, autosave
-- `[[Wiki links]]` between notes, plus "Linked from" at the bottom of each note
-- Tick `- [ ]` checkboxes right in the preview
+- `[[Wiki links]]` between notes (click to open, grey = doesn't exist yet, click to create),
+  plus "Linked from" at the bottom of the Read view
+- Tick checkboxes right in the editor
 - **Today** button: opens `Journal/YYYY-MM-DD.md`
-- Search (Ctrl/Cmd+K), Ctrl/Cmd+S to save now, Ctrl/Cmd+E to toggle Read view
-- Deleted notes go to the Google Drive trash
+- Full-text search across notes (Ctrl/Cmd+Shift+F)
+- Theme button: auto (follows your system), light, dark
+- Focus mode (Ctrl/Cmd+.) hides the sidebar and toolbar; Esc brings them back
+- Autosave. Deleted notes go to the Google Drive trash
 - If a note was changed on another device since you opened it, it asks before overwriting
 - Unsaved text is kept in the browser if you get signed out mid-edit
+
+### Keyboard shortcuts
+
+| Keys | Does |
+| --- | --- |
+| Ctrl/Cmd+K | Jump to a note, or create one |
+| Ctrl/Cmd+Shift+F | Search inside notes |
+| Alt+N | New note |
+| Alt+T | Today's journal note |
+| Ctrl/Cmd+E | Switch Write / Read |
+| Ctrl/Cmd+. | Focus mode |
+| Ctrl/Cmd+B / I | Bold / italic |
+| Ctrl/Cmd+F | Find in this note |
+| Ctrl/Cmd+/ | Show all shortcuts |
 
 ## One-time Google setup (about 5 minutes)
 
@@ -59,6 +80,13 @@ or signs you out and clears this browser's setup.
 notes in any folder (for example one synced by Google Drive for desktop).
 See `local/README.md`.
 
+## Developing
+
+The page is plain HTML with no build step, except the editor: `editor.bundle.js` is
+built from `src/editor.js` (CodeMirror 6). After changing it, run
+`npm install && npm run build` and commit the new bundle.
+
 ## Credits
 
 Markdown rendering by [marked](https://github.com/markedjs/marked) (MIT, see `marked-LICENSE`).
+Editor by [CodeMirror](https://codemirror.net/) (MIT, license at the end of `editor.bundle.js`).
