@@ -89,4 +89,4 @@ built from `src/editor.js` (CodeMirror 6). After changing it, run
 ## Credits
 
 Markdown rendering by [marked](https://github.com/markedjs/marked) (MIT, see `marked-LICENSE`).
-Editor by [CodeMirror](https://codemirror.net/) (MIT, license at the end of `editor.bundle.js`).
+Editor by [CodeMirror](https://codemirror.net/) (MIT, see `codemirror-LICENSE`).
